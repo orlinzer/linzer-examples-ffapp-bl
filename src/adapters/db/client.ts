@@ -1,6 +1,6 @@
 import { Injectable, OnModuleDestroy } from '@nestjs/common';
 import type { DependencyCheck } from '@ffapp/contracts';
-import { count } from 'drizzle-orm';
+import { count, isNull } from 'drizzle-orm';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import type { SystemRepository, SystemSnapshot } from '../../ports';
@@ -38,8 +38,8 @@ export class PostgresSystemRepository implements SystemRepository, OnModuleDestr
 
   async getSystemSnapshot(): Promise<SystemSnapshot> {
     const [usersRes, wsRes, flags, legalDocs] = await Promise.all([
-      this.db.select({ value: count() }).from(schema.users),
-      this.db.select({ value: count() }).from(schema.workspaces),
+      this.db.select({ value: count() }).from(schema.users).where(isNull(schema.users.deletedAt)),
+      this.db.select({ value: count() }).from(schema.workspaces).where(isNull(schema.workspaces.deletedAt)),
       this.db.select({ key: schema.featureFlags.key, enabled: schema.featureFlags.enabled }).from(schema.featureFlags),
       this.db
         .select({ docType: schema.legalDocuments.docType, version: schema.legalDocuments.version })
@@ -52,6 +52,14 @@ export class PostgresSystemRepository implements SystemRepository, OnModuleDestr
       flags,
       legalDocs,
     };
+  }
+
+  getDatabase(): NodePgDatabase<typeof schema> {
+    return this.db;
+  }
+
+  getPool(): Pool {
+    return this.pool;
   }
 
   async onModuleDestroy(): Promise<void> {

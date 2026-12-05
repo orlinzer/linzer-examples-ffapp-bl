@@ -51,12 +51,30 @@ export class BlProblemDetailsFilter implements ExceptionFilter {
       request.id ||
       'bl-unknown';
 
-    const detail =
+    const responseObj =
+      exception instanceof HttpException ? exception.getResponse() : null;
+
+    let retryAfter: string | undefined;
+    let detail =
       exception instanceof HttpException
         ? exception.message
         : exception instanceof Error
           ? exception.message
           : 'Unexpected internal error';
+
+    if (responseObj && typeof responseObj === 'object') {
+      const rec = responseObj as Record<string, unknown>;
+      if (typeof rec['detail'] === 'string') {
+        detail = rec['detail'];
+      } else if (typeof rec['message'] === 'string') {
+        detail = rec['message'];
+      } else if (Array.isArray(rec['message'])) {
+        detail = rec['message'].join('; ');
+      }
+      if (typeof rec['retry_after'] === 'number' || typeof rec['retry_after'] === 'string') {
+        retryAfter = String(rec['retry_after']);
+      }
+    }
 
     const title = HttpStatus[status]
       ? String(HttpStatus[status]).replace(/_/g, ' ')
@@ -71,6 +89,9 @@ export class BlProblemDetailsFilter implements ExceptionFilter {
       trace_id: traceId,
     });
 
+    if (retryAfter) {
+      void reply.header('retry-after', retryAfter);
+    }
     void reply.status(status).header('content-type', 'application/problem+json').send(body);
   }
 }

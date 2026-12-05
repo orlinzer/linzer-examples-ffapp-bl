@@ -7,7 +7,7 @@ module.exports = {
       comment: 'src/domain and src/ports must be pure TypeScript with zero NestJS, ORM, Redis, S3, or external SDK imports (ARC-002 / ADR-004).',
       from: { path: '^src/(domain|ports)' },
       to: {
-        path: '^(src/(adapters|internal|config)|node_modules/(@nestjs|fastify|pg|drizzle-orm|ioredis|@aws-sdk|@node-rs|pino|nestjs-pino))',
+        path: '^(src/(adapters|internal|config)|node_modules/(@nestjs|fastify|pg|drizzle-orm|ioredis|bullmq|libphonenumber-js|@aws-sdk|@node-rs|pino|nestjs-pino))',
       },
     },
   ],

@@ -1,22 +1,28 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
+import { AuthService, BL_ENV_CONFIG } from './adapters/auth/auth.service';
+import { JwksService } from './adapters/crypto/jwks.service';
+import { PasskeyAdapter } from './adapters/crypto/passkey.adapter';
 import { PostgresSystemRepository } from './adapters/db/client';
+import { MailpitSmtpAdapter } from './adapters/email/mailpit-smtp.adapter';
+import { MockOidcAdapter } from './adapters/oidc/mock-oidc.adapter';
 import {
   DeterministicCiLlmMock,
-  DevMockOidcAdapter,
   EicarDeterministicScanner,
   HashCiEmbedMock,
   LocalMockAttestationAdapter,
   LocalPushDevSinkAdapter,
-  LocalSmsDevSinkAdapter,
   LocalStoreBillingSimAdapter,
-  MailpitEmailAdapter,
   TestAdPolicyAdapter,
 } from './adapters/providers/stage1-default.adapters';
+import { EXPORT_QUEUE_CONFIG, ExportWorkerAdapter } from './adapters/queue/export-worker.adapter';
 import { RedisCachePubSubAdapter } from './adapters/redis/redis.adapter';
+import { DevSmsAdapter } from './adapters/sms/dev-sms.adapter';
 import { MinioObjectStoreAdapter } from './adapters/storage/minio.adapter';
 import { parseBlEnv } from './config/env.schema';
+import { AccountInternalController } from './internal/controllers/account.controller';
+import { AuthInternalController } from './internal/controllers/auth.controller';
 import { BL_APP_META, InternalSystemController } from './internal/controllers/system.controller';
 import { BlProblemDetailsFilter } from './internal/filters/problem-details.filter';
 import { INTERNAL_TOKEN_CONFIG, InternalServiceTokenGuard } from './internal/guards/internal-token.guard';
@@ -48,14 +54,21 @@ const env = parseBlEnv(process.env);
           'req.headers.cookie',
           "req.headers['x-internal-service-token']",
           '*.password',
+          '*.new_password',
           '*.secret',
           '*.token',
+          '*.refresh_token',
+          '*.access_token',
         ],
       },
     }),
   ],
-  controllers: [InternalSystemController],
+  controllers: [InternalSystemController, AuthInternalController, AccountInternalController],
   providers: [
+    {
+      provide: BL_ENV_CONFIG,
+      useValue: env,
+    },
     {
       provide: INTERNAL_TOKEN_CONFIG,
       useValue: env.INTERNAL_SERVICE_TOKEN,
@@ -63,6 +76,10 @@ const env = parseBlEnv(process.env);
     {
       provide: BL_APP_META,
       useValue: { version: env.APP_VERSION, nodeEnv: env.NODE_ENV },
+    },
+    {
+      provide: EXPORT_QUEUE_CONFIG,
+      useValue: { redisUrl: env.REDIS_URL, nodeEnv: env.NODE_ENV },
     },
     {
       provide: SYSTEM_REPOSITORY,
@@ -77,15 +94,42 @@ const env = parseBlEnv(process.env);
       useFactory: () => new MinioObjectStoreAdapter(env.MINIO_ENDPOINT, env.MINIO_ACCESS_KEY, env.MINIO_SECRET_KEY),
     },
     { provide: BILLING_PROVIDER, useClass: LocalStoreBillingSimAdapter },
-    { provide: AUTH_OIDC_PROVIDER, useClass: DevMockOidcAdapter },
-    { provide: EMAIL_PROVIDER, useClass: MailpitEmailAdapter },
+    {
+      provide: MockOidcAdapter,
+      useFactory: () => new MockOidcAdapter(env.INTERNAL_SERVICE_TOKEN, env.APP_PUBLIC_BASE_URL, env.NODE_ENV),
+    },
+    { provide: AUTH_OIDC_PROVIDER, useExisting: MockOidcAdapter },
+    {
+      provide: MailpitSmtpAdapter,
+      useFactory: () =>
+        new MailpitSmtpAdapter({
+          host: env.SMTP_HOST,
+          port: env.SMTP_PORT,
+          from: env.SMTP_FROM,
+          nodeEnv: env.NODE_ENV,
+        }),
+    },
+    { provide: EMAIL_PROVIDER, useExisting: MailpitSmtpAdapter },
     { provide: PUSH_PROVIDER, useClass: LocalPushDevSinkAdapter },
-    { provide: SMS_PROVIDER, useClass: LocalSmsDevSinkAdapter },
+    {
+      provide: DevSmsAdapter,
+      useFactory: () =>
+        new DevSmsAdapter({
+          redisUrl: env.REDIS_URL,
+          allowedCountries: env.SMS_ALLOWED_COUNTRIES.split(',').map((s) => s.trim().toUpperCase()).filter(Boolean),
+          nodeEnv: env.NODE_ENV,
+        }),
+    },
+    { provide: SMS_PROVIDER, useExisting: DevSmsAdapter },
     { provide: AD_PROVIDER, useClass: TestAdPolicyAdapter },
     { provide: ATTESTATION_PROVIDER, useClass: LocalMockAttestationAdapter },
     { provide: MALWARE_SCANNER, useClass: EicarDeterministicScanner },
     { provide: LLM_PROVIDER, useClass: DeterministicCiLlmMock },
     { provide: EMBEDDING_PROVIDER, useClass: HashCiEmbedMock },
+    JwksService,
+    PasskeyAdapter,
+    ExportWorkerAdapter,
+    AuthService,
     { provide: APP_GUARD, useClass: InternalServiceTokenGuard },
     { provide: APP_FILTER, useClass: BlProblemDetailsFilter },
   ],

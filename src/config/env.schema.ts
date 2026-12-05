@@ -11,6 +11,17 @@ export const EnvSchema = z.object({
   MINIO_ACCESS_KEY: z.string().min(1),
   MINIO_SECRET_KEY: z.string().min(8),
   INTERNAL_SERVICE_TOKEN: z.string().min(16),
+  SMTP_HOST: z.string().min(1).default('mailpit'),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(1025),
+  SMTP_FROM: z.string().email().default('no-reply@linzerhub.local'),
+  APP_ENCRYPTION_KEY_V1: z
+    .string()
+    .regex(/^[0-9a-fA-F]{64}$/)
+    .default('0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'),
+  APP_PUBLIC_BASE_URL: z.string().url().default('https://localhost:8443'),
+  ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().min(60).max(3600).default(900),
+  REFRESH_TOKEN_TTL_SEC: z.coerce.number().int().min(3600).default(2592000),
+  SMS_ALLOWED_COUNTRIES: z.string().default('US,IL,GB,DE,CA,FR,AU'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 });
 

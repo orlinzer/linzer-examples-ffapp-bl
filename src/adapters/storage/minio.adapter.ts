@@ -1,4 +1,4 @@
-import { CreateBucketCommand, HeadBucketCommand, S3Client } from '@aws-sdk/client-s3';
+import { CreateBucketCommand, HeadBucketCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import { Injectable } from '@nestjs/common';
 import type { DependencyCheck } from '@ffapp/contracts';
 import type { ObjectStore } from '../../ports';
@@ -47,5 +47,17 @@ export class MinioObjectStoreAdapter implements ObjectStore {
 
   async createPresignedPutUrl(bucket: string, key: string, ttlSec: number): Promise<string> {
     return `${bucket}/${key}?ttl=${ttlSec}`;
+  }
+
+  async putObjectText(bucket: string, key: string, body: string, contentType: string): Promise<void> {
+    await this.ensureBuckets();
+    await this.client.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        Body: Buffer.from(body, 'utf8'),
+        ContentType: contentType,
+      }),
+    );
   }
 }
