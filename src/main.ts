@@ -1,0 +1,22 @@
+import 'reflect-metadata';
+import { NestFactory } from '@nestjs/core';
+import { FastifyAdapter, type NestFastifyApplication } from '@nestjs/platform-fastify';
+import { Logger } from 'nestjs-pino';
+import { AppModule } from './app.module';
+import { parseBlEnv } from './config/env.schema';
+
+async function bootstrap() {
+  const env = parseBlEnv(process.env);
+  const app = await NestFactory.create<NestFastifyApplication>(
+    AppModule,
+    new FastifyAdapter({ bodyLimit: 1_048_576 }),
+    { bufferLogs: true },
+  );
+
+  app.useLogger(app.get(Logger));
+  app.enableShutdownHooks();
+
+  await app.listen(env.PORT, '0.0.0.0');
+}
+
+void bootstrap();

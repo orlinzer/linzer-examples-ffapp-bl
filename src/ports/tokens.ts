@@ -1,0 +1,13 @@
+export const SYSTEM_REPOSITORY = Symbol('SYSTEM_REPOSITORY');
+export const CACHE_PUBSUB = Symbol('CACHE_PUBSUB');
+export const OBJECT_STORE = Symbol('OBJECT_STORE');
+export const BILLING_PROVIDER = Symbol('BILLING_PROVIDER');
+export const AUTH_OIDC_PROVIDER = Symbol('AUTH_OIDC_PROVIDER');
+export const EMAIL_PROVIDER = Symbol('EMAIL_PROVIDER');
+export const PUSH_PROVIDER = Symbol('PUSH_PROVIDER');
+export const SMS_PROVIDER = Symbol('SMS_PROVIDER');
+export const AD_PROVIDER = Symbol('AD_PROVIDER');
+export const ATTESTATION_PROVIDER = Symbol('ATTESTATION_PROVIDER');
+export const MALWARE_SCANNER = Symbol('MALWARE_SCANNER');
+export const LLM_PROVIDER = Symbol('LLM_PROVIDER');
+export const EMBEDDING_PROVIDER = Symbol('EMBEDDING_PROVIDER');

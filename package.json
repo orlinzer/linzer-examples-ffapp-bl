@@ -1,0 +1,45 @@
+{
+  "name": "linzer-examples-ffapp-bl",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Internal Hexagonal Business Logic & Workers service for Linzer Hub",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "start": "node dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "lint:boundaries": "depcruise --config .dependency-cruiser.cjs src",
+    "migrate": "tsx scripts/migrate.ts",
+    "seed": "tsx scripts/seed.ts",
+    "test": "vitest run",
+    "verify": "npm run build && npm run typecheck && npm run lint:boundaries && npm test"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.758.0",
+    "@ffapp/contracts": "file:../linzer-examples-ffapp-shared/packages/contracts",
+    "@nestjs/common": "^11.0.10",
+    "@nestjs/core": "^11.0.10",
+    "@nestjs/platform-fastify": "^11.0.10",
+    "@node-rs/argon2": "^2.0.2",
+    "drizzle-orm": "^0.41.0",
+    "fastify": "^5.2.2",
+    "ioredis": "^5.6.0",
+    "nestjs-pino": "^4.3.0",
+    "pg": "^8.14.1",
+    "pino": "^9.6.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "@types/pg": "^8.11.11",
+    "dependency-cruiser": "^16.9.0",
+    "drizzle-kit": "^0.30.6",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.0.8"
+  }
+}
