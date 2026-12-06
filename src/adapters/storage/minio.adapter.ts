@@ -1,4 +1,11 @@
-import { CreateBucketCommand, HeadBucketCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
+import {
+  CreateBucketCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadBucketCommand,
+  PutObjectCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
 import { Injectable } from '@nestjs/common';
 import type { DependencyCheck } from '@ffapp/contracts';
 import type { ObjectStore } from '../../ports';
@@ -50,14 +57,31 @@ export class MinioObjectStoreAdapter implements ObjectStore {
   }
 
   async putObjectText(bucket: string, key: string, body: string, contentType: string): Promise<void> {
+    await this.putObjectBuffer(bucket, key, Buffer.from(body, 'utf8'), contentType);
+  }
+
+  async putObjectBuffer(bucket: string, key: string, body: Buffer, contentType: string): Promise<void> {
     await this.ensureBuckets();
     await this.client.send(
       new PutObjectCommand({
         Bucket: bucket,
         Key: key,
-        Body: Buffer.from(body, 'utf8'),
+        Body: body,
         ContentType: contentType,
       }),
     );
+  }
+
+  async getObjectBuffer(bucket: string, key: string): Promise<Buffer> {
+    const res = await this.client.send(new GetObjectCommand({ Bucket: bucket, Key: key }));
+    if (!res.Body) {
+      throw new Error(`Empty object body for ${bucket}/${key}`);
+    }
+    const bytes = await res.Body.transformToByteArray();
+    return Buffer.from(bytes);
+  }
+
+  async deleteObject(bucket: string, key: string): Promise<void> {
+    await this.client.send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
   }
 }

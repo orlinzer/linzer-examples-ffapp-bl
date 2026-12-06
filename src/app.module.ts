@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import { AuthService, BL_ENV_CONFIG } from './adapters/auth/auth.service';
+import { AUDIT_CONFIG, AuditLogService } from './adapters/audit/audit-log.service';
 import { JwksService } from './adapters/crypto/jwks.service';
 import { PasskeyAdapter } from './adapters/crypto/passkey.adapter';
 import { PostgresSystemRepository } from './adapters/db/client';
@@ -9,7 +10,6 @@ import { MailpitSmtpAdapter } from './adapters/email/mailpit-smtp.adapter';
 import { MockOidcAdapter } from './adapters/oidc/mock-oidc.adapter';
 import {
   DeterministicCiLlmMock,
-  EicarDeterministicScanner,
   HashCiEmbedMock,
   LocalMockAttestationAdapter,
   LocalPushDevSinkAdapter,
@@ -17,13 +17,18 @@ import {
   TestAdPolicyAdapter,
 } from './adapters/providers/stage1-default.adapters';
 import { EXPORT_QUEUE_CONFIG, ExportWorkerAdapter } from './adapters/queue/export-worker.adapter';
+import { STAGE3_QUEUE_CONFIG, Stage3WorkersAdapter } from './adapters/queue/stage3-workers.adapter';
 import { RedisCachePubSubAdapter } from './adapters/redis/redis.adapter';
+import { MalwareScannerAdapter } from './adapters/security/malware-scanner.adapter';
 import { DevSmsAdapter } from './adapters/sms/dev-sms.adapter';
 import { MinioObjectStoreAdapter } from './adapters/storage/minio.adapter';
+import { WorkspaceService } from './adapters/workspace/workspace.service';
 import { parseBlEnv } from './config/env.schema';
 import { AccountInternalController } from './internal/controllers/account.controller';
+import { AdminInternalController } from './internal/controllers/admin.controller';
 import { AuthInternalController } from './internal/controllers/auth.controller';
 import { BL_APP_META, InternalSystemController } from './internal/controllers/system.controller';
+import { WorkspaceInternalController } from './internal/controllers/workspace.controller';
 import { BlProblemDetailsFilter } from './internal/filters/problem-details.filter';
 import { INTERNAL_TOKEN_CONFIG, InternalServiceTokenGuard } from './internal/guards/internal-token.guard';
 import {
@@ -63,7 +68,13 @@ const env = parseBlEnv(process.env);
       },
     }),
   ],
-  controllers: [InternalSystemController, AuthInternalController, AccountInternalController],
+  controllers: [
+    InternalSystemController,
+    AuthInternalController,
+    AccountInternalController,
+    WorkspaceInternalController,
+    AdminInternalController,
+  ],
   providers: [
     {
       provide: BL_ENV_CONFIG,
@@ -80,6 +91,14 @@ const env = parseBlEnv(process.env);
     {
       provide: EXPORT_QUEUE_CONFIG,
       useValue: { redisUrl: env.REDIS_URL, nodeEnv: env.NODE_ENV },
+    },
+    {
+      provide: STAGE3_QUEUE_CONFIG,
+      useValue: { redisUrl: env.REDIS_URL, nodeEnv: env.NODE_ENV },
+    },
+    {
+      provide: AUDIT_CONFIG,
+      useValue: { hmacSecret: env.AUDIT_HMAC_SECRET },
     },
     {
       provide: SYSTEM_REPOSITORY,
@@ -123,13 +142,19 @@ const env = parseBlEnv(process.env);
     { provide: SMS_PROVIDER, useExisting: DevSmsAdapter },
     { provide: AD_PROVIDER, useClass: TestAdPolicyAdapter },
     { provide: ATTESTATION_PROVIDER, useClass: LocalMockAttestationAdapter },
-    { provide: MALWARE_SCANNER, useClass: EicarDeterministicScanner },
+    {
+      provide: MALWARE_SCANNER,
+      useFactory: () => new MalwareScannerAdapter({ clamavHost: env.CLAMAV_HOST, clamavPort: env.CLAMAV_PORT }),
+    },
     { provide: LLM_PROVIDER, useClass: DeterministicCiLlmMock },
     { provide: EMBEDDING_PROVIDER, useClass: HashCiEmbedMock },
     JwksService,
     PasskeyAdapter,
     ExportWorkerAdapter,
+    AuditLogService,
+    Stage3WorkersAdapter,
     AuthService,
+    WorkspaceService,
     { provide: APP_GUARD, useClass: InternalServiceTokenGuard },
     { provide: APP_FILTER, useClass: BlProblemDetailsFilter },
   ],

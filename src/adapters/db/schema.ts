@@ -114,9 +114,11 @@ export const importExportJobs = pgTable('import_export_jobs', {
   userId: uuid('user_id')
     .notNull()
     .references(() => users.id, { onDelete: 'cascade' }),
+  tenantId: uuid('tenant_id').references(() => workspaces.id, { onDelete: 'cascade' }),
   kind: text('kind').notNull().default('gdpr_export'),
   status: text('status').notNull().default('queued'),
   progressPct: integer('progress_pct').notNull().default(0),
+  createdItems: integer('created_items').notNull().default(0),
   resultObjectKey: text('result_object_key'),
   resultJson: jsonb('result_json').$type<Record<string, unknown>>(),
   resultCsv: text('result_csv'),
@@ -196,3 +198,158 @@ export const legalDocuments = pgTable('legal_documents', {
   effectiveAt: timestamp('effective_at', { withTimezone: true }).notNull().defaultNow(),
   requiresReacceptance: boolean('requires_reacceptance').notNull().default(false),
 });
+
+export const workspaceInvites = pgTable('workspace_invites', {
+  id: uuid('id').primaryKey(),
+  workspaceId: uuid('workspace_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  email: text('email').notNull(),
+  role: text('role').notNull().default('member'),
+  tokenHash: bytea('token_hash').notNull().unique(),
+  invitedBy: uuid('invited_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const items = pgTable('items', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  authorId: uuid('author_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  kind: text('kind').notNull().default('doc'),
+  title: text('title').notNull(),
+  bodyMarkdown: text('body_markdown').notNull().default(''),
+  bodyHtmlSanitized: text('body_html_sanitized').notNull().default(''),
+  visibility: text('visibility').notNull().default('private'),
+  status: text('status').notNull().default('open'),
+  tags: text('tags').array().notNull().default([]),
+  version: integer('version').notNull().default(1),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const itemComments = pgTable('item_comments', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  itemId: uuid('item_id')
+    .notNull()
+    .references(() => items.id, { onDelete: 'cascade' }),
+  parentCommentId: uuid('parent_comment_id'),
+  authorId: uuid('author_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  bodyMarkdown: text('body_markdown').notNull(),
+  bodyHtmlSanitized: text('body_html_sanitized').notNull(),
+  editedAt: timestamp('edited_at', { withTimezone: true }),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const itemReactions = pgTable(
+  'item_reactions',
+  {
+    tenantId: uuid('tenant_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    itemId: uuid('item_id')
+      .notNull()
+      .references(() => items.id, { onDelete: 'cascade' }),
+    commentId: uuid('comment_id').notNull().default('00000000-0000-0000-0000-000000000000'),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    emoji: text('emoji').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.tenantId, table.itemId, table.commentId, table.userId, table.emoji] })],
+);
+
+export const itemActivities = pgTable('item_activities', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  itemId: uuid('item_id')
+    .notNull()
+    .references(() => items.id, { onDelete: 'cascade' }),
+  actorId: uuid('actor_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  action: text('action').notNull(),
+  diffSummary: jsonb('diff_summary').$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const mediaAssets = pgTable('media_assets', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  uploaderId: uuid('uploader_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  itemId: uuid('item_id').references(() => items.id, { onDelete: 'set null' }),
+  objectKey: text('object_key').notNull().unique(),
+  filename: text('filename').notNull().default('upload.bin'),
+  mimeType: text('mime_type').notNull(),
+  sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
+  blurhash: text('blurhash'),
+  scanStatus: text('scan_status').notNull().default('quarantined'),
+  exifStripped: boolean('exif_stripped').notNull().default(false),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const savedSearches = pgTable('saved_searches', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  queryParams: jsonb('query_params').$type<Record<string, unknown>>().notNull().default({}),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const userFollows = pgTable(
+  'user_follows',
+  {
+    followerId: uuid('follower_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    followeeId: uuid('followee_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.followerId, table.followeeId] })],
+);
+
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: uuid('id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    tenantId: uuid('tenant_id'),
+    actorHash: text('actor_hash').notNull(),
+    action: text('action').notNull(),
+    targetType: text('target_type').notNull(),
+    targetId: text('target_id').notNull(),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
+    traceId: text('trace_id').notNull(),
+    prevHash: text('prev_hash').notNull(),
+    rowHash: text('row_hash').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.createdAt, table.id] })],
+);

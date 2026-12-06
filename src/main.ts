@@ -9,8 +9,17 @@ async function bootstrap() {
   const env = parseBlEnv(process.env);
   const app = await NestFactory.create<NestFastifyApplication>(
     AppModule,
-    new FastifyAdapter({ bodyLimit: 1_048_576 }),
+    new FastifyAdapter({ bodyLimit: 10_485_760 }),
     { bufferLogs: true },
+  );
+
+  const fastify = app.getHttpAdapter().getInstance();
+  fastify.addContentTypeParser(
+    ['image/jpeg', 'image/png', 'image/gif', 'image/webp', 'application/pdf', 'application/octet-stream', 'text/plain', 'text/markdown'],
+    { parseAs: 'buffer' },
+    (_req: unknown, body: Buffer, done: (err: Error | null, value?: Buffer) => void) => {
+      done(null, body);
+    },
   );
 
   app.useLogger(app.get(Logger));

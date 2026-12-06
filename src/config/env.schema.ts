@@ -22,6 +22,9 @@ export const EnvSchema = z.object({
   ACCESS_TOKEN_TTL_SEC: z.coerce.number().int().min(60).max(3600).default(900),
   REFRESH_TOKEN_TTL_SEC: z.coerce.number().int().min(3600).default(2592000),
   SMS_ALLOWED_COUNTRIES: z.string().default('US,IL,GB,DE,CA,FR,AU'),
+  AUDIT_HMAC_SECRET: z.string().min(16).default('linzer-ffapp-audit-hmac-dev-only'),
+  CLAMAV_HOST: z.string().optional(),
+  CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
 });
 
