@@ -61,6 +61,7 @@ import {
   type SystemRepository,
 } from '../../ports';
 import { AuditLogService } from '../audit/audit-log.service';
+import { AiRagService } from '../ai/ai-rag.service';
 import { BillingService } from '../billing/billing.service';
 import type { PostgresSystemRepository } from '../db/client';
 import * as schema from '../db/schema';
@@ -119,6 +120,7 @@ export class WorkspaceService {
     @Inject(AuditLogService) private readonly audit: AuditLogService,
     @Inject(Stage3WorkersAdapter) private readonly workers: Stage3WorkersAdapter,
     @Optional() @Inject(BillingService) private readonly billing?: BillingService,
+    @Optional() @Inject(AiRagService) private readonly aiRag?: AiRagService,
   ) {}
 
   private get db(): NodePgDatabase<typeof schema> {
@@ -611,6 +613,12 @@ export class WorkspaceService {
       payload: { item_id: id, title: created.title },
     });
 
+    if (this.aiRag) {
+      await this.aiRag
+        .indexItemChunks(wid, id, created.visibility, userId, created.title, created.bodyMarkdown)
+        .catch(() => undefined);
+    }
+
     return this.mapItemDto(created);
   }
 
@@ -710,6 +718,12 @@ export class WorkspaceService {
         timestamp: new Date().toISOString(),
         payload: { item_id: itemId, version: updated!.version },
       });
+
+      if (this.aiRag) {
+        await this.aiRag
+          .indexItemChunks(wid, itemId, updated!.visibility, userId, updated!.title, updated!.bodyMarkdown)
+          .catch(() => undefined);
+      }
 
       return this.mapItemDto(updated!);
     });

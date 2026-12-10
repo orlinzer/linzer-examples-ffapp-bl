@@ -3,6 +3,8 @@ import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import { AuthService, BL_ENV_CONFIG } from './adapters/auth/auth.service';
 import { AUDIT_CONFIG, AuditLogService } from './adapters/audit/audit-log.service';
+import { AiRagService } from './adapters/ai/ai-rag.service';
+import { OllamaEmbeddingAdapter, OllamaLlmAdapter } from './adapters/ai/ollama-providers.adapter';
 import { VerifiedAdPolicyAdapter } from './adapters/billing/ad-policy.adapter';
 import { StripeOrLocalBillingAdapter } from './adapters/billing/billing-provider.adapter';
 import { BillingService } from './adapters/billing/billing.service';
@@ -16,8 +18,6 @@ import { BlMetricsInterceptor, BlMetricsService } from './adapters/observability
 import { MockOidcAdapter } from './adapters/oidc/mock-oidc.adapter';
 import { OpsObservabilityService } from './adapters/ops/ops-observability.service';
 import {
-  DeterministicCiLlmMock,
-  HashCiEmbedMock,
   LocalPushDevSinkAdapter,
   LocalStoreBillingSimAdapter,
   TestAdPolicyAdapter,
@@ -34,6 +34,7 @@ import { WorkspaceService } from './adapters/workspace/workspace.service';
 import { parseBlEnv } from './config/env.schema';
 import { AccountInternalController } from './internal/controllers/account.controller';
 import { AdminInternalController } from './internal/controllers/admin.controller';
+import { AiInternalController } from './internal/controllers/ai.controller';
 import { AuthInternalController } from './internal/controllers/auth.controller';
 import { BillingInternalController } from './internal/controllers/billing.controller';
 import { OpsInternalController } from './internal/controllers/ops.controller';
@@ -88,6 +89,7 @@ const env = parseBlEnv(process.env);
     Stage4InternalController,
     BillingInternalController,
     OpsInternalController,
+    AiInternalController,
   ],
   providers: [
     {
@@ -178,8 +180,14 @@ const env = parseBlEnv(process.env);
       provide: MALWARE_SCANNER,
       useFactory: () => new MalwareScannerAdapter({ clamavHost: env.CLAMAV_HOST, clamavPort: env.CLAMAV_PORT }),
     },
-    { provide: LLM_PROVIDER, useClass: DeterministicCiLlmMock },
-    { provide: EMBEDDING_PROVIDER, useClass: HashCiEmbedMock },
+    {
+      provide: LLM_PROVIDER,
+      useFactory: () => new OllamaLlmAdapter(env.OLLAMA_BASE_URL, env.OLLAMA_CHAT_MODEL, env.OUTBOUND_HTTP_TIMEOUT_MS),
+    },
+    {
+      provide: EMBEDDING_PROVIDER,
+      useFactory: () => new OllamaEmbeddingAdapter(env.OLLAMA_BASE_URL, env.OLLAMA_EMBED_MODEL, env.OUTBOUND_HTTP_TIMEOUT_MS),
+    },
     JwksService,
     PasskeyAdapter,
     ExportWorkerAdapter,
@@ -189,6 +197,7 @@ const env = parseBlEnv(process.env);
     ComplianceSupportService,
     NotificationsAndIntegrationsService,
     BillingService,
+    AiRagService,
     BlMetricsService,
     OpsObservabilityService,
     AuthService,

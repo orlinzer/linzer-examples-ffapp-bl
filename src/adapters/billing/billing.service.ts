@@ -268,6 +268,36 @@ export class BillingService {
     }
   }
 
+  async consumeQuota(
+    wid: string,
+    meterKey: UsageMeterKey,
+    delta: number,
+    actorUserId?: string,
+  ): Promise<UsageMeterItem | null> {
+    await this.enforceQuota(wid, meterKey, delta);
+    const periodStart = currentMonthStartUtc();
+    const [existing] = await this.db
+      .select()
+      .from(schema.usageMeters)
+      .where(
+        and(
+          eq(schema.usageMeters.tenantId, wid),
+          eq(schema.usageMeters.meterKey, meterKey),
+          eq(schema.usageMeters.periodStart, periodStart),
+        ),
+      )
+      .limit(1);
+
+    if (existing) {
+      await this.db
+        .update(schema.usageMeters)
+        .set({ usedValue: existing.usedValue + Math.max(0, Math.round(delta)), updatedAt: new Date() })
+        .where(eq(schema.usageMeters.id, existing.id));
+    }
+    const ent = await this.buildEntitlementResponse(wid, actorUserId);
+    return ent.meters.find((m) => m.meter_key === meterKey) ?? null;
+  }
+
   async getCatalog(currency = 'USD', countryCode = 'US', _userId?: string): Promise<BillingCatalogResponse> {
     await this.billingProvider.listCatalog();
     const plans = await this.db.select().from(schema.billingPlans);

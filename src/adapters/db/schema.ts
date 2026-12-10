@@ -634,3 +634,51 @@ export const systemConfigOverrides = pgTable('system_config_overrides', {
   value: jsonb('value').$type<Record<string, unknown>>().notNull().default({}),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const aiThreads = pgTable('ai_threads', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  summaryText: text('summary_text'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const aiMessages = pgTable('ai_messages', {
+  id: uuid('id').primaryKey(),
+  threadId: uuid('thread_id')
+    .notNull()
+    .references(() => aiThreads.id, { onDelete: 'cascade' }),
+  role: text('role').notNull(),
+  content: text('content').notNull(),
+  citations: jsonb('citations').$type<Array<Record<string, unknown>>>().notNull().default([]),
+  provenance: jsonb('provenance').$type<Record<string, unknown> | null>(),
+  rating: integer('rating'),
+  tokensIn: integer('tokens_in').notNull().default(0),
+  tokensOut: integer('tokens_out').notNull().default(0),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const aiToolApprovals = pgTable('ai_tool_approvals', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  threadId: uuid('thread_id')
+    .notNull()
+    .references(() => aiThreads.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  toolName: text('tool_name').notNull(),
+  arguments: jsonb('arguments').$type<Record<string, unknown>>().notNull().default({}),
+  status: text('status').notNull().default('pending'),
+  result: jsonb('result').$type<Record<string, unknown> | null>(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  decidedAt: timestamp('decided_at', { withTimezone: true }),
+});

@@ -1,8 +1,10 @@
+import crypto from 'node:crypto';
 import { hash } from '@node-rs/argon2';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
 import * as schema from '../src/adapters/db/schema';
+import { chunkDocumentText, computeDeterministicEmbedding768, vectorToPgLiteral } from '../src/domain/ai/rag.policy';
 import { computeActorHash, computeAuditRowHash, GENESIS_AUDIT_HASH } from '../src/domain/audit/audit-chain.policy';
 import { ARGON2ID_PARAMS } from '../src/domain/auth/password.policy';
 import { renderSafeMarkdown } from '../src/domain/items/markdown.policy';
@@ -200,7 +202,7 @@ async function main() {
       .update(schema.featureFlags)
       .set({ enabled: true, rolloutPct: 100, updatedAt: new Date() })
       .where(
-        sql`${schema.featureFlags.key} in ('billing_enabled', 'ads_reference_enabled', 'observability_enabled', 'session_replay_enabled')`,
+        sql`${schema.featureFlags.key} in ('billing_enabled', 'ads_reference_enabled', 'observability_enabled', 'session_replay_enabled', 'ai_rag_enabled')`,
       );
 
     await db
@@ -286,6 +288,30 @@ async function main() {
             bodyHtmlSanitized: renderSafeMarkdown(item.bodyMarkdown),
           })
           .onConflictDoNothing();
+
+        const existingChunks = await tx.execute<{ cnt: number }>(
+          sql`SELECT count(*)::int AS cnt FROM document_chunks WHERE item_id = ${item.id}::uuid`,
+        );
+        if (Number(existingChunks.rows[0]?.cnt ?? 0) === 0) {
+          const chunks = chunkDocumentText(`${item.title}\n\n${item.bodyMarkdown}`);
+          for (let idx = 0; idx < chunks.length; idx += 1) {
+            const c = chunks[idx]!;
+            const vecLit = vectorToPgLiteral(computeDeterministicEmbedding768(c));
+            await tx.execute(sql`
+              INSERT INTO document_chunks (id, tenant_id, item_id, visibility, author_id, chunk_index, content, embedding)
+              VALUES (
+                ${crypto.randomUUID()}::uuid,
+                ${item.tenantId}::uuid,
+                ${item.id}::uuid,
+                ${item.visibility},
+                ${item.authorId}::uuid,
+                ${idx},
+                ${c},
+                ${vecLit}::vector
+              )
+            `);
+          }
+        }
       });
     }
 
