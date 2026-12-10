@@ -202,7 +202,7 @@ async function main() {
       .update(schema.featureFlags)
       .set({ enabled: true, rolloutPct: 100, updatedAt: new Date() })
       .where(
-        sql`${schema.featureFlags.key} in ('billing_enabled', 'ads_reference_enabled', 'observability_enabled', 'session_replay_enabled', 'ai_rag_enabled')`,
+        sql`${schema.featureFlags.key} in ('billing_enabled', 'ads_reference_enabled', 'observability_enabled', 'session_replay_enabled', 'ai_rag_enabled', 'rtc_calls_enabled')`,
       );
 
     await db

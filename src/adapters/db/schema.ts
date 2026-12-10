@@ -2,6 +2,7 @@ import {
   bigint,
   boolean,
   customType,
+  doublePrecision,
   integer,
   jsonb,
   pgTable,
@@ -681,4 +682,75 @@ export const aiToolApprovals = pgTable('ai_tool_approvals', {
   result: jsonb('result').$type<Record<string, unknown> | null>(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   decidedAt: timestamp('decided_at', { withTimezone: true }),
+});
+
+export const rtcRooms = pgTable('rtc_rooms', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  hostUserId: uuid('host_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  title: text('title').notNull(),
+  livekitRoomName: text('livekit_room_name').notNull().unique(),
+  recordingActive: boolean('recording_active').notNull().default(false),
+  transcriptionActive: boolean('transcription_active').notNull().default(false),
+  startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  endedAt: timestamp('ended_at', { withTimezone: true }),
+});
+
+export const rtcRoomParticipants = pgTable(
+  'rtc_room_participants',
+  {
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rtcRooms.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    displayName: text('display_name').notNull(),
+    audioOnly: boolean('audio_only').notNull().default(false),
+    joinedAt: timestamp('joined_at', { withTimezone: true }).notNull().defaultNow(),
+    leftAt: timestamp('left_at', { withTimezone: true }),
+  },
+  (table) => [primaryKey({ columns: [table.roomId, table.userId] })],
+);
+
+export const rtcCallConsents = pgTable(
+  'rtc_call_consents',
+  {
+    roomId: uuid('room_id')
+      .notNull()
+      .references(() => rtcRooms.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    consentType: text('consent_type').notNull(),
+    granted: boolean('granted').notNull().default(false),
+    recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.roomId, table.userId, table.consentType] })],
+);
+
+export const rtcQosSamples = pgTable('rtc_qos_samples', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  roomId: uuid('room_id')
+    .notNull()
+    .references(() => rtcRooms.id, { onDelete: 'cascade' }),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  rttMs: integer('rtt_ms').notNull().default(0),
+  jitterMs: doublePrecision('jitter_ms').notNull().default(0),
+  packetLossPct: doublePrecision('packet_loss_pct').notNull().default(0),
+  bitrateKbps: integer('bitrate_kbps').notNull().default(0),
+  activeLayer: text('active_layer').notNull().default('high'),
+  recommendedLayer: text('recommended_layer').notNull().default('high'),
+  iceRestartCount: integer('ice_restart_count').notNull().default(0),
+  audioOnly: boolean('audio_only').notNull().default(false),
+  recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
 });

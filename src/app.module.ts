@@ -26,6 +26,7 @@ import { EXPORT_QUEUE_CONFIG, ExportWorkerAdapter } from './adapters/queue/expor
 import { STAGE3_QUEUE_CONFIG, Stage3WorkersAdapter } from './adapters/queue/stage3-workers.adapter';
 import { STAGE4_QUEUE_CONFIG, Stage4WorkersAdapter } from './adapters/queue/stage4-workers.adapter';
 import { RedisCachePubSubAdapter } from './adapters/redis/redis.adapter';
+import { RtcService } from './adapters/rtc/rtc.service';
 import { TurnstileAttestationAdapter } from './adapters/security/attestation.adapter';
 import { MalwareScannerAdapter } from './adapters/security/malware-scanner.adapter';
 import { DevSmsAdapter } from './adapters/sms/dev-sms.adapter';
@@ -38,6 +39,7 @@ import { AiInternalController } from './internal/controllers/ai.controller';
 import { AuthInternalController } from './internal/controllers/auth.controller';
 import { BillingInternalController } from './internal/controllers/billing.controller';
 import { OpsInternalController } from './internal/controllers/ops.controller';
+import { RtcInternalController } from './internal/controllers/rtc.controller';
 import { Stage4InternalController } from './internal/controllers/stage4.controller';
 import { BL_APP_META, InternalSystemController } from './internal/controllers/system.controller';
 import { WorkspaceInternalController } from './internal/controllers/workspace.controller';
@@ -90,6 +92,7 @@ const env = parseBlEnv(process.env);
     BillingInternalController,
     OpsInternalController,
     AiInternalController,
+    RtcInternalController,
   ],
   providers: [
     {
@@ -198,6 +201,7 @@ const env = parseBlEnv(process.env);
     NotificationsAndIntegrationsService,
     BillingService,
     AiRagService,
+    RtcService,
     BlMetricsService,
     OpsObservabilityService,
     AuthService,
