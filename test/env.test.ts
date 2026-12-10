@@ -21,4 +21,20 @@ describe('-bl fail-fast environment validation', () => {
     });
     expect(parsed.PORT).toBe(4100);
   });
+
+  it('rejects non-test production ad unit IDs in non-production environments (FR-BILL-011)', () => {
+    expect(() =>
+      parseBlEnv({
+        NODE_ENV: 'development',
+        PORT: '4100',
+        DATABASE_URL: 'postgres://ffapp_app:secret@127.0.0.1:6432/ffapp',
+        REDIS_URL: 'redis://127.0.0.1:6379',
+        MINIO_ENDPOINT: 'http://127.0.0.1:9000',
+        MINIO_ACCESS_KEY: 'minioadmin',
+        MINIO_SECRET_KEY: 'minioadmin_secret',
+        INTERNAL_SERVICE_TOKEN: '0123456789abcdef0123456789abcdef',
+        AD_UNIT_ID_MOBILE: 'ca-app-pub-1234567890123456/9999999999',
+      }),
+    ).toThrow(/FR-BILL-011/);
+  });
 });

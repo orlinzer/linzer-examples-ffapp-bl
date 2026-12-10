@@ -164,6 +164,7 @@ export const billingPlans = pgTable('billing_plans', {
   interval: text('interval').notNull().default('month'),
   trialDays: integer('trial_days').notNull().default(14),
   quotas: jsonb('quotas').$type<Record<string, number>>().notNull().default({}),
+  providerRefs: jsonb('provider_refs').$type<Record<string, string>>().notNull().default({}),
 });
 
 export const workspaceSubscriptions = pgTable('workspace_subscriptions', {
@@ -176,10 +177,12 @@ export const workspaceSubscriptions = pgTable('workspace_subscriptions', {
     .notNull()
     .references(() => billingPlans.id),
   provider: text('provider').notNull().default('local_sim'),
+  providerSubId: text('provider_sub_id'),
   status: text('status').notNull().default('free'),
   adFree: boolean('ad_free').notNull().default(false),
   currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
   graceUntil: timestamp('grace_until', { withTimezone: true }),
+  trialReminderSentAt: timestamp('trial_reminder_sent_at', { withTimezone: true }),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
@@ -554,4 +557,51 @@ export const dlqJobs = pgTable('dlq_jobs', {
   status: text('status').notNull().default('failed'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   replayedAt: timestamp('replayed_at', { withTimezone: true }),
+});
+
+export const usageMeters = pgTable('usage_meters', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  meterKey: text('meter_key').notNull(),
+  periodStart: timestamp('period_start', { withTimezone: true }).notNull(),
+  usedValue: bigint('used_value', { mode: 'number' }).notNull().default(0),
+  limitValue: bigint('limit_value', { mode: 'number' }).notNull().default(0),
+  warn80SentAt: timestamp('warn_80_sent_at', { withTimezone: true }),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const promoCodes = pgTable('promo_codes', {
+  code: text('code').primaryKey(),
+  discountPct: integer('discount_pct').notNull(),
+  maxRedemptions: integer('max_redemptions').notNull().default(1000),
+  redeemedCount: integer('redeemed_count').notNull().default(0),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const referralAttributions = pgTable('referral_attributions', {
+  id: uuid('id').primaryKey(),
+  referrerUserId: uuid('referrer_user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  refereeUserId: uuid('referee_user_id')
+    .notNull()
+    .unique()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  referralCode: text('referral_code').notNull(),
+  campaign: text('campaign'),
+  rewardGranted: boolean('reward_granted').notNull().default(true),
+  attributedAt: timestamp('attributed_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const adSsvRewards = pgTable('ad_ssv_rewards', {
+  transactionId: text('transaction_id').primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  rewardType: text('reward_type').notNull(),
+  rewardAmount: integer('reward_amount').notNull().default(1),
+  verifiedAt: timestamp('verified_at', { withTimezone: true }).notNull().defaultNow(),
 });

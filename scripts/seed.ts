@@ -187,11 +187,25 @@ async function main() {
       .insert(schema.featureFlags)
       .values([
         { key: 'maintenance_mode', enabled: false, rolloutPct: 100 },
-        { key: 'billing_enabled', enabled: false, rolloutPct: 0 },
+        { key: 'billing_enabled', enabled: true, rolloutPct: 100 },
+        { key: 'ads_reference_enabled', enabled: true, rolloutPct: 100 },
         { key: 'ai_rag_enabled', enabled: false, rolloutPct: 0 },
         { key: 'rtc_calls_enabled', enabled: false, rolloutPct: 0 },
       ])
       .onConflictDoNothing({ target: schema.featureFlags.key });
+
+    await db
+      .update(schema.featureFlags)
+      .set({ enabled: true, rolloutPct: 100, updatedAt: new Date() })
+      .where(sql`${schema.featureFlags.key} in ('billing_enabled', 'ads_reference_enabled')`);
+
+    await db
+      .insert(schema.promoCodes)
+      .values([
+        { code: 'LAUNCH20', discountPct: 20, maxRedemptions: 1000, redeemedCount: 0 },
+        { code: 'PRO50', discountPct: 50, maxRedemptions: 500, redeemedCount: 0 },
+      ])
+      .onConflictDoNothing({ target: schema.promoCodes.code });
 
     await db
       .insert(schema.legalDocuments)

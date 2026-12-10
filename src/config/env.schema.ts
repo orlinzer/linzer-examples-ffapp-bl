@@ -27,9 +27,35 @@ export const EnvSchema = z.object({
   MIN_AGE_COPPA: z.coerce.number().int().min(13).max(21).default(13),
   MIN_AGE_GDPR_K: z.coerce.number().int().min(13).max(21).default(16),
   TURNSTILE_SECRET_KEY: z.string().optional(),
+  BILLING_WEBHOOK_SECRET: z.string().min(16).default('linzer-ffapp-billing-webhook-dev-only'),
+  AD_SSV_SECRET: z.string().min(16).default('linzer-ffapp-ad-ssv-dev-only'),
+  AD_UNIT_ID_WEB: z.string().min(1).default('linzer-test-ad-unit-banner'),
+  AD_UNIT_ID_MOBILE: z.string().min(1).default('ca-app-pub-3940256099942544/6300978111'),
+  STRIPE_TEST_SECRET_KEY: z.string().optional(),
   CLAMAV_HOST: z.string().optional(),
   CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+}).superRefine((val, ctx) => {
+  if (val.NODE_ENV !== 'production') {
+    const validWeb =
+      val.AD_UNIT_ID_WEB.startsWith('linzer-test-') || val.AD_UNIT_ID_WEB.startsWith('ca-app-pub-3940256099942544/');
+    if (!validWeb) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['AD_UNIT_ID_WEB'],
+        message: 'Non-production environments must use official test ad unit IDs (FR-BILL-011).',
+      });
+    }
+    const validMobile =
+      val.AD_UNIT_ID_MOBILE.startsWith('ca-app-pub-3940256099942544/') || val.AD_UNIT_ID_MOBILE.startsWith('linzer-test-');
+    if (!validMobile) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ['AD_UNIT_ID_MOBILE'],
+        message: 'Non-production environments must use Google test ad unit IDs (FR-BILL-011).',
+      });
+    }
+  }
 });
 
 export type BlEnv = z.infer<typeof EnvSchema>;

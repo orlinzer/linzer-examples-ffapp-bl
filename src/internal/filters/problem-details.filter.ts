@@ -12,6 +12,8 @@ function mapStatusToErrorCode(status: number): ErrorCode {
   switch (status) {
     case 401:
       return 'UNAUTHORIZED';
+    case 402:
+      return 'QUOTA_EXCEEDED';
     case 403:
       return 'FORBIDDEN';
     case 404:

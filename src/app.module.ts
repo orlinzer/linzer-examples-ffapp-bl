@@ -3,6 +3,9 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import { AuthService, BL_ENV_CONFIG } from './adapters/auth/auth.service';
 import { AUDIT_CONFIG, AuditLogService } from './adapters/audit/audit-log.service';
+import { VerifiedAdPolicyAdapter } from './adapters/billing/ad-policy.adapter';
+import { StripeOrLocalBillingAdapter } from './adapters/billing/billing-provider.adapter';
+import { BillingService } from './adapters/billing/billing.service';
 import { ComplianceSupportService } from './adapters/compliance/compliance-support.service';
 import { JwksService } from './adapters/crypto/jwks.service';
 import { PasskeyAdapter } from './adapters/crypto/passkey.adapter';
@@ -30,6 +33,7 @@ import { parseBlEnv } from './config/env.schema';
 import { AccountInternalController } from './internal/controllers/account.controller';
 import { AdminInternalController } from './internal/controllers/admin.controller';
 import { AuthInternalController } from './internal/controllers/auth.controller';
+import { BillingInternalController } from './internal/controllers/billing.controller';
 import { Stage4InternalController } from './internal/controllers/stage4.controller';
 import { BL_APP_META, InternalSystemController } from './internal/controllers/system.controller';
 import { WorkspaceInternalController } from './internal/controllers/workspace.controller';
@@ -79,6 +83,7 @@ const env = parseBlEnv(process.env);
     WorkspaceInternalController,
     AdminInternalController,
     Stage4InternalController,
+    BillingInternalController,
   ],
   providers: [
     {
@@ -125,7 +130,10 @@ const env = parseBlEnv(process.env);
       provide: OBJECT_STORE,
       useFactory: () => new MinioObjectStoreAdapter(env.MINIO_ENDPOINT, env.MINIO_ACCESS_KEY, env.MINIO_SECRET_KEY),
     },
-    { provide: BILLING_PROVIDER, useClass: LocalStoreBillingSimAdapter },
+    {
+      provide: BILLING_PROVIDER,
+      useFactory: () => new StripeOrLocalBillingAdapter(env.APP_PUBLIC_BASE_URL, env.STRIPE_TEST_SECRET_KEY),
+    },
     {
       provide: MockOidcAdapter,
       useFactory: () => new MockOidcAdapter(env.INTERNAL_SERVICE_TOKEN, env.APP_PUBLIC_BASE_URL, env.NODE_ENV),
@@ -153,7 +161,11 @@ const env = parseBlEnv(process.env);
         }),
     },
     { provide: SMS_PROVIDER, useExisting: DevSmsAdapter },
-    { provide: AD_PROVIDER, useClass: TestAdPolicyAdapter },
+    {
+      provide: AD_PROVIDER,
+      useFactory: () =>
+        new VerifiedAdPolicyAdapter(env.AD_SSV_SECRET, env.AD_UNIT_ID_WEB, env.AD_UNIT_ID_MOBILE, env.NODE_ENV),
+    },
     {
       provide: ATTESTATION_PROVIDER,
       useFactory: () => new TurnstileAttestationAdapter(env.TURNSTILE_SECRET_KEY, env.NODE_ENV),
@@ -172,6 +184,7 @@ const env = parseBlEnv(process.env);
     Stage4WorkersAdapter,
     ComplianceSupportService,
     NotificationsAndIntegrationsService,
+    BillingService,
     AuthService,
     WorkspaceService,
     { provide: APP_GUARD, useClass: InternalServiceTokenGuard },

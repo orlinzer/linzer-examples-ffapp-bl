@@ -6,6 +6,7 @@ import {
   Inject,
   Injectable,
   NotFoundException,
+  Optional,
 } from '@nestjs/common';
 import type {
   AcceptInviteResponse,
@@ -60,6 +61,7 @@ import {
   type SystemRepository,
 } from '../../ports';
 import { AuditLogService } from '../audit/audit-log.service';
+import { BillingService } from '../billing/billing.service';
 import type { PostgresSystemRepository } from '../db/client';
 import * as schema from '../db/schema';
 import { Stage3WorkersAdapter } from '../queue/stage3-workers.adapter';
@@ -116,6 +118,7 @@ export class WorkspaceService {
     @Inject(OBJECT_STORE) private readonly objectStore: ObjectStore,
     @Inject(AuditLogService) private readonly audit: AuditLogService,
     @Inject(Stage3WorkersAdapter) private readonly workers: Stage3WorkersAdapter,
+    @Optional() @Inject(BillingService) private readonly billing?: BillingService,
   ) {}
 
   private get db(): NodePgDatabase<typeof schema> {
@@ -422,6 +425,10 @@ export class WorkspaceService {
       throw new ForbiddenException('Invite token belongs to another email address.');
     }
 
+    if (this.billing) {
+      await this.billing.enforceQuota(invite.workspaceId, 'seats', 1);
+    }
+
     await this.db
       .insert(schema.workspaceMembers)
       .values({
@@ -549,6 +556,9 @@ export class WorkspaceService {
     traceId?: string,
   ): Promise<ItemDto> {
     await this.assertPermission(userId, isSystemAdmin, wid, 'item:write', true);
+    if (this.billing) {
+      await this.billing.enforceQuota(wid, 'items', 1);
+    }
     const id = crypto.randomUUID();
     const html = renderSafeMarkdown(body.body_markdown ?? '');
     const mentions = extractMentions(body.body_markdown ?? '');
@@ -1116,6 +1126,9 @@ export class WorkspaceService {
     body: MediaPresignRequest,
   ): Promise<MediaPresignResponse> {
     await this.assertPermission(userId, isSystemAdmin, wid, 'item:write', true);
+    if (this.billing) {
+      await this.billing.enforceQuota(wid, 'storage_bytes', body.size_bytes);
+    }
     const id = crypto.randomUUID();
     const cleanName = body.filename.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 120);
     const objectKey = `${wid}/${id}/${cleanName}`;

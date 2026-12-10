@@ -77,7 +77,7 @@ export class InternalSystemController {
       product: 'Linzer Hub',
       service: 'linzer-examples-ffapp-bl',
       version: this.appMeta.version,
-      stage: 'stage-4',
+      stage: 'stage-5',
       environment: this.appMeta.nodeEnv,
       architecture: {
         gateway: 'linzer-examples-ffapp-gw',
