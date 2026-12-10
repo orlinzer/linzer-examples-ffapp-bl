@@ -13,12 +13,13 @@ import { JwksService } from './adapters/crypto/jwks.service';
 import { PasskeyAdapter } from './adapters/crypto/passkey.adapter';
 import { PostgresSystemRepository } from './adapters/db/client';
 import { MailpitSmtpAdapter } from './adapters/email/mailpit-smtp.adapter';
+import { ExtensionsService } from './adapters/extensions/extensions.service';
 import { NotificationsAndIntegrationsService } from './adapters/notifications/notifications.service';
 import { BlMetricsInterceptor, BlMetricsService } from './adapters/observability/metrics.service';
 import { MockOidcAdapter } from './adapters/oidc/mock-oidc.adapter';
 import { OpsObservabilityService } from './adapters/ops/ops-observability.service';
+import { ApnsFcmPushAdapter } from './adapters/push/apns-fcm-push.adapter';
 import {
-  LocalPushDevSinkAdapter,
   LocalStoreBillingSimAdapter,
   TestAdPolicyAdapter,
 } from './adapters/providers/stage1-default.adapters';
@@ -38,6 +39,7 @@ import { AdminInternalController } from './internal/controllers/admin.controller
 import { AiInternalController } from './internal/controllers/ai.controller';
 import { AuthInternalController } from './internal/controllers/auth.controller';
 import { BillingInternalController } from './internal/controllers/billing.controller';
+import { ExtensionsInternalController } from './internal/controllers/extensions.controller';
 import { OpsInternalController } from './internal/controllers/ops.controller';
 import { RtcInternalController } from './internal/controllers/rtc.controller';
 import { Stage4InternalController } from './internal/controllers/stage4.controller';
@@ -93,6 +95,7 @@ const env = parseBlEnv(process.env);
     OpsInternalController,
     AiInternalController,
     RtcInternalController,
+    ExtensionsInternalController,
   ],
   providers: [
     {
@@ -159,7 +162,11 @@ const env = parseBlEnv(process.env);
         }),
     },
     { provide: EMAIL_PROVIDER, useExisting: MailpitSmtpAdapter },
-    { provide: PUSH_PROVIDER, useClass: LocalPushDevSinkAdapter },
+    {
+      provide: ApnsFcmPushAdapter,
+      useFactory: () => new ApnsFcmPushAdapter(env.NODE_ENV),
+    },
+    { provide: PUSH_PROVIDER, useExisting: ApnsFcmPushAdapter },
     {
       provide: DevSmsAdapter,
       useFactory: () =>
@@ -202,6 +209,7 @@ const env = parseBlEnv(process.env);
     BillingService,
     AiRagService,
     RtcService,
+    ExtensionsService,
     BlMetricsService,
     OpsObservabilityService,
     AuthService,

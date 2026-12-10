@@ -234,6 +234,7 @@ export const items = pgTable('items', {
   visibility: text('visibility').notNull().default('private'),
   status: text('status').notNull().default('open'),
   tags: text('tags').array().notNull().default([]),
+  geoLabel: text('geo_label'),
   version: integer('version').notNull().default(1),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -753,4 +754,15 @@ export const rtcQosSamples = pgTable('rtc_qos_samples', {
   iceRestartCount: integer('ice_restart_count').notNull().default(0),
   audioOnly: boolean('audio_only').notNull().default(false),
   recordedAt: timestamp('recorded_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const deferredAttributions = pgTable('deferred_attributions', {
+  token: text('token').primaryKey(),
+  workspaceId: uuid('workspace_id').references(() => workspaces.id, { onDelete: 'set null' }),
+  createdByUserId: uuid('created_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  deepLinkPath: text('deep_link_path').notNull(),
+  claimedByUserId: uuid('claimed_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+  claimedPlatform: text('claimed_platform'),
+  claimedAt: timestamp('claimed_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });

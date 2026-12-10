@@ -289,6 +289,15 @@ async function main() {
           })
           .onConflictDoNothing();
 
+        if (item.id === '00000000-0000-7000-8000-000000000401') {
+          await tx.execute(sql`
+            UPDATE items
+            SET geo_label = COALESCE(geo_label, 'San Francisco HQ'),
+                geo_location = COALESCE(geo_location, ST_SetSRID(ST_MakePoint(-122.4194, 37.7749), 4326)::geography)
+            WHERE id = ${item.id}::uuid
+          `);
+        }
+
         const existingChunks = await tx.execute<{ cnt: number }>(
           sql`SELECT count(*)::int AS cnt FROM document_chunks WHERE item_id = ${item.id}::uuid`,
         );

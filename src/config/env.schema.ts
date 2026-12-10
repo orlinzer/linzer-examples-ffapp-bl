@@ -46,6 +46,7 @@ export const EnvSchema = z.object({
   TURN_PORT: z.coerce.number().int().min(1).max(65535).default(3478),
   TURN_SHARED_SECRET: z.string().min(16).default('linzer-dev-turn-hmac-secret-only'),
   TURN_CREDENTIAL_TTL_SEC: z.coerce.number().int().min(60).max(86400).default(3600),
+  WHISPER_BASE_URL: z.preprocess((v) => (v === '' ? undefined : v), z.string().url().optional()),
   CLAMAV_HOST: z.string().optional(),
   CLAMAV_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
