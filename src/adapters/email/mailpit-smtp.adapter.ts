@@ -14,27 +14,46 @@ export interface MailpitConfig {
  */
 @Injectable()
 export class MailpitSmtpAdapter implements EmailProvider {
-  public readonly sent: Array<{ to: string; subject: string; text: string }> = [];
+  public readonly sent: Array<{
+    to: string;
+    subject: string;
+    text: string;
+    headers?: Record<string, string>;
+  }> = [];
 
   constructor(private readonly config: MailpitConfig) {}
 
-  async sendEmail(input: { to: string; subject: string; text: string }): Promise<void> {
+  async sendEmail(input: {
+    to: string;
+    subject: string;
+    text: string;
+    headers?: Record<string, string>;
+  }): Promise<void> {
     this.sent.push(input);
     if (this.config.nodeEnv === 'test') {
       return;
     }
 
     try {
-      await this.dispatchSmtp(input.to, input.subject, input.text);
+      await this.dispatchSmtp(input.to, input.subject, input.text, input.headers);
     } catch {
       // Do not crash core auth flows if local Mailpit is temporarily offline
     }
   }
 
-  private dispatchSmtp(to: string, subject: string, text: string): Promise<void> {
+  private dispatchSmtp(
+    to: string,
+    subject: string,
+    text: string,
+    customHeaders?: Record<string, string>,
+  ): Promise<void> {
     const cleanTo = to.replace(/[\r\n<>]/g, '');
     const cleanSubject = subject.replace(/[\r\n]/g, ' ');
     const safeBody = text.replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..');
+    const extraHeaderLines = Object.entries(customHeaders ?? {})
+      .map(([k, v]) => `${k.replace(/[\r\n:]/g, '')}: ${v.replace(/[\r\n]/g, ' ')}`)
+      .join('\r\n');
+    const headerBlock = extraHeaderLines ? `\r\n${extraHeaderLines}` : '';
 
     return new Promise((resolve, reject) => {
       const socket = net.createConnection({ host: this.config.host, port: this.config.port });
@@ -46,7 +65,7 @@ export class MailpitSmtpAdapter implements EmailProvider {
         `MAIL FROM:<${this.config.from}>`,
         `RCPT TO:<${cleanTo}>`,
         'DATA',
-        `From: Linzer Hub <${this.config.from}>\r\nTo: <${cleanTo}>\r\nSubject: ${cleanSubject}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8\r\n\r\n${safeBody}\r\n.`,
+        `From: Linzer Hub <${this.config.from}>\r\nTo: <${cleanTo}>\r\nSubject: ${cleanSubject}\r\nMIME-Version: 1.0\r\nContent-Type: text/plain; charset=utf-8${headerBlock}\r\n\r\n${safeBody}\r\n.`,
         'QUIT',
       ];
 

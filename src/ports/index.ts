@@ -33,7 +33,12 @@ export interface AuthOidcProvider {
 }
 
 export interface EmailProvider {
-  sendEmail(input: { to: string; subject: string; text: string }): Promise<void>;
+  sendEmail(input: {
+    to: string;
+    subject: string;
+    text: string;
+    headers?: Record<string, string>;
+  }): Promise<void>;
 }
 
 export interface PushProvider {

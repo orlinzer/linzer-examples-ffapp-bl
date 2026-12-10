@@ -307,6 +307,77 @@ async function main() {
       });
     }
 
+    // Seed Stage 4 FAQ knowledge base (EN & HE), clean operational status record, and welcome notification idempotently
+    await db
+      .insert(schema.faqArticles)
+      .values([
+        {
+          id: '00000000-0000-7000-8000-000000000701',
+          slug: 'getting-started-workspaces',
+          locale: 'en',
+          category: 'Workspaces',
+          title: 'How to create and share a multi-tenant workspace',
+          bodyMd: 'Sign in with a workspace owner account, open Workspaces & Items, and invite collaborators with expiring invite links.',
+        },
+        {
+          id: '00000000-0000-7000-8000-000000000702',
+          slug: 'mfa-and-passkeys',
+          locale: 'en',
+          category: 'Security',
+          title: 'Enabling TOTP MFA and Passkey authentication',
+          bodyMd: 'Open Account & Security to enroll an authenticator app with recovery codes or register a FIDO2 passkey.',
+        },
+        {
+          id: '00000000-0000-7000-8000-000000000703',
+          slug: 'media-quarantine-exif',
+          locale: 'en',
+          category: 'Privacy',
+          title: 'EXIF stripping and malware quarantine for uploaded files',
+          bodyMd: 'Uploaded JPEG/PNG assets strip GPS EXIF metadata automatically and pass async antivirus scanning before download.',
+        },
+        {
+          id: '00000000-0000-7000-8000-000000000704',
+          slug: 'webhooks-and-api-keys',
+          locale: 'en',
+          category: 'Integrations',
+          title: 'Scoped workspace API keys and HMAC outbound webhooks',
+          bodyMd: 'Workspace admins generate scoped lzh_live_* tokens and register HTTPS webhook targets protected against SSRF.',
+        },
+        {
+          id: '00000000-0000-7000-8000-000000000705',
+          slug: 'he-getting-started',
+          locale: 'he',
+          category: 'כללי',
+          title: 'יצירת מרחב עבודה משותף וניהול פרטיות',
+          bodyMd: 'היכנסו עם חשבון עבודה, פתחו פריטים בשפת Markdown והפעילו אימות דו-שלבי.',
+        },
+      ])
+      .onConflictDoNothing({ target: schema.faqArticles.slug });
+
+    await db
+      .insert(schema.statusIncidents)
+      .values({
+        id: '00000000-0000-7000-8000-000000000711',
+        title: 'Stage 4 Security & Compliance Cutover Completed',
+        severity: 'minor',
+        status: 'resolved',
+        message: 'All API Gateway, PostgreSQL RLS, MinIO quarantine, and Web Push channels are operational.',
+      })
+      .onConflictDoNothing();
+
+    await db
+      .insert(schema.notifications)
+      .values({
+        id: '00000000-0000-7000-8000-000000000721',
+        userId: PERSONAS[2].id,
+        tenantId: WORKSPACES[0].id,
+        category: 'system',
+        title: 'Stage 4 Notification Center Ready',
+        body: 'Configure quiet hours, channel fallbacks, and Web Push preferences inside Notification Center.',
+        deepLink: '/help',
+      })
+      .onConflictDoNothing();
+
     console.log(`Seed complete: ${PERSONAS.length} personas and ${WORKSPACES.length} workspaces verified idempotently.`);
   } finally {
     await pool.end();

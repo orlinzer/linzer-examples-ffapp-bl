@@ -353,3 +353,205 @@ export const auditLogs = pgTable(
   },
   (table) => [primaryKey({ columns: [table.createdAt, table.id] })],
 );
+
+export const userLegalAcceptances = pgTable(
+  'user_legal_acceptances',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    documentId: uuid('document_id')
+      .notNull()
+      .references(() => legalDocuments.id, { onDelete: 'cascade' }),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }).notNull().defaultNow(),
+    ipHash: text('ip_hash').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.documentId] })],
+);
+
+export const userConsents = pgTable('user_consents', {
+  id: uuid('id').primaryKey(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  anonSubjectId: text('anon_subject_id'),
+  essential: boolean('essential').notNull().default(true),
+  analytics: boolean('analytics').notNull().default(false),
+  replay: boolean('replay').notNull().default(false),
+  advertising: boolean('advertising').notNull().default(false),
+  attStatus: text('att_status'),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const ugcReports = pgTable('ugc_reports', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').references(() => workspaces.id, { onDelete: 'set null' }),
+  reporterId: uuid('reporter_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  targetType: text('target_type').notNull(),
+  targetId: text('target_id').notNull(),
+  reason: text('reason').notNull(),
+  status: text('status').notNull().default('open'),
+  moderatorId: uuid('moderator_id').references(() => users.id, { onDelete: 'set null' }),
+  resolutionNote: text('resolution_note'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const userBlocks = pgTable(
+  'user_blocks',
+  {
+    blockerId: uuid('blocker_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    blockedId: uuid('blocked_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.blockerId, table.blockedId] })],
+);
+
+export const supportTickets = pgTable('support_tickets', {
+  id: uuid('id').primaryKey(),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  email: text('email').notNull(),
+  subject: text('subject').notNull(),
+  body: text('body').notNull(),
+  appVersion: text('app_version').notNull().default('0.4.0'),
+  osInfo: text('os_info').notNull().default('unknown'),
+  traceId: text('trace_id').notNull(),
+  status: text('status').notNull().default('open'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const faqArticles = pgTable('faq_articles', {
+  id: uuid('id').primaryKey(),
+  slug: text('slug').notNull().unique(),
+  locale: text('locale').notNull().default('en'),
+  category: text('category').notNull(),
+  title: text('title').notNull(),
+  bodyMd: text('body_md').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const statusIncidents = pgTable('status_incidents', {
+  id: uuid('id').primaryKey(),
+  title: text('title').notNull(),
+  severity: text('severity').notNull().default('minor'),
+  status: text('status').notNull().default('resolved'),
+  message: text('message').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const apiKeys = pgTable('api_keys', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  createdBy: uuid('created_by')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  name: text('name').notNull(),
+  prefix: text('prefix').notNull(),
+  keyHash: bytea('key_hash').notNull().unique(),
+  scopes: text('scopes').array().notNull().default(['workspace:read']),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const outboundWebhooks = pgTable('outbound_webhooks', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id')
+    .notNull()
+    .references(() => workspaces.id, { onDelete: 'cascade' }),
+  url: text('url').notNull(),
+  signingSecretCiphertext: text('signing_secret_ciphertext').notNull(),
+  events: text('events').array().notNull().default(['item.created']),
+  isActive: boolean('is_active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const webhookDeliveries = pgTable('webhook_deliveries', {
+  id: uuid('id').primaryKey(),
+  webhookId: uuid('webhook_id')
+    .notNull()
+    .references(() => outboundWebhooks.id, { onDelete: 'cascade' }),
+  eventId: text('event_id').notNull(),
+  payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+  status: text('status').notNull().default('queued'),
+  attemptCount: integer('attempt_count').notNull().default(0),
+  nextRetryAt: timestamp('next_retry_at', { withTimezone: true }),
+  responseStatus: integer('response_status'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const processedWebhookEvents = pgTable(
+  'processed_webhook_events',
+  {
+    provider: text('provider').notNull(),
+    eventId: text('event_id').notNull(),
+    processedAt: timestamp('processed_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [primaryKey({ columns: [table.provider, table.eventId] })],
+);
+
+export const notifications = pgTable('notifications', {
+  id: uuid('id').primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  tenantId: uuid('tenant_id').references(() => workspaces.id, { onDelete: 'set null' }),
+  category: text('category').notNull().default('transactional'),
+  title: text('title').notNull(),
+  body: text('body').notNull(),
+  deepLink: text('deep_link').notNull().default('/'),
+  readAt: timestamp('read_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const notificationPreferences = pgTable('notification_preferences', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  channelRules: jsonb('channel_rules')
+    .$type<{ push: boolean; email: boolean; in_app: boolean; sms_fallback: boolean }>()
+    .notNull()
+    .default({ push: true, email: true, in_app: true, sms_fallback: false }),
+  quietStart: text('quiet_start'),
+  quietEnd: text('quiet_end'),
+  timezone: text('timezone').notNull().default('UTC'),
+  marketingUnsubscribed: boolean('marketing_unsubscribed').notNull().default(false),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const pushTokens = pgTable('push_tokens', {
+  id: uuid('id').primaryKey(),
+  userId: uuid('user_id')
+    .notNull()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  platform: text('platform').notNull(),
+  token: text('token').notNull().unique(),
+  lastSeenAt: timestamp('last_seen_at', { withTimezone: true }).notNull().defaultNow(),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const emailSuppressions = pgTable('email_suppressions', {
+  email: text('email').primaryKey(),
+  reason: text('reason').notNull(),
+  suppressedAt: timestamp('suppressed_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const dlqJobs = pgTable('dlq_jobs', {
+  id: uuid('id').primaryKey(),
+  queueName: text('queue_name').notNull(),
+  jobType: text('job_type').notNull(),
+  payload: jsonb('payload').$type<Record<string, unknown>>().notNull().default({}),
+  errorMessage: text('error_message').notNull(),
+  attempts: integer('attempts').notNull().default(1),
+  status: text('status').notNull().default('failed'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  replayedAt: timestamp('replayed_at', { withTimezone: true }),
+});

@@ -3,22 +3,25 @@ import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import { AuthService, BL_ENV_CONFIG } from './adapters/auth/auth.service';
 import { AUDIT_CONFIG, AuditLogService } from './adapters/audit/audit-log.service';
+import { ComplianceSupportService } from './adapters/compliance/compliance-support.service';
 import { JwksService } from './adapters/crypto/jwks.service';
 import { PasskeyAdapter } from './adapters/crypto/passkey.adapter';
 import { PostgresSystemRepository } from './adapters/db/client';
 import { MailpitSmtpAdapter } from './adapters/email/mailpit-smtp.adapter';
+import { NotificationsAndIntegrationsService } from './adapters/notifications/notifications.service';
 import { MockOidcAdapter } from './adapters/oidc/mock-oidc.adapter';
 import {
   DeterministicCiLlmMock,
   HashCiEmbedMock,
-  LocalMockAttestationAdapter,
   LocalPushDevSinkAdapter,
   LocalStoreBillingSimAdapter,
   TestAdPolicyAdapter,
 } from './adapters/providers/stage1-default.adapters';
 import { EXPORT_QUEUE_CONFIG, ExportWorkerAdapter } from './adapters/queue/export-worker.adapter';
 import { STAGE3_QUEUE_CONFIG, Stage3WorkersAdapter } from './adapters/queue/stage3-workers.adapter';
+import { STAGE4_QUEUE_CONFIG, Stage4WorkersAdapter } from './adapters/queue/stage4-workers.adapter';
 import { RedisCachePubSubAdapter } from './adapters/redis/redis.adapter';
+import { TurnstileAttestationAdapter } from './adapters/security/attestation.adapter';
 import { MalwareScannerAdapter } from './adapters/security/malware-scanner.adapter';
 import { DevSmsAdapter } from './adapters/sms/dev-sms.adapter';
 import { MinioObjectStoreAdapter } from './adapters/storage/minio.adapter';
@@ -27,6 +30,7 @@ import { parseBlEnv } from './config/env.schema';
 import { AccountInternalController } from './internal/controllers/account.controller';
 import { AdminInternalController } from './internal/controllers/admin.controller';
 import { AuthInternalController } from './internal/controllers/auth.controller';
+import { Stage4InternalController } from './internal/controllers/stage4.controller';
 import { BL_APP_META, InternalSystemController } from './internal/controllers/system.controller';
 import { WorkspaceInternalController } from './internal/controllers/workspace.controller';
 import { BlProblemDetailsFilter } from './internal/filters/problem-details.filter';
@@ -74,6 +78,7 @@ const env = parseBlEnv(process.env);
     AccountInternalController,
     WorkspaceInternalController,
     AdminInternalController,
+    Stage4InternalController,
   ],
   providers: [
     {
@@ -95,6 +100,14 @@ const env = parseBlEnv(process.env);
     {
       provide: STAGE3_QUEUE_CONFIG,
       useValue: { redisUrl: env.REDIS_URL, nodeEnv: env.NODE_ENV },
+    },
+    {
+      provide: STAGE4_QUEUE_CONFIG,
+      useValue: {
+        REDIS_URL: env.REDIS_URL,
+        NODE_ENV: env.NODE_ENV,
+        APP_ENCRYPTION_KEY_V1: env.APP_ENCRYPTION_KEY_V1,
+      },
     },
     {
       provide: AUDIT_CONFIG,
@@ -141,7 +154,10 @@ const env = parseBlEnv(process.env);
     },
     { provide: SMS_PROVIDER, useExisting: DevSmsAdapter },
     { provide: AD_PROVIDER, useClass: TestAdPolicyAdapter },
-    { provide: ATTESTATION_PROVIDER, useClass: LocalMockAttestationAdapter },
+    {
+      provide: ATTESTATION_PROVIDER,
+      useFactory: () => new TurnstileAttestationAdapter(env.TURNSTILE_SECRET_KEY, env.NODE_ENV),
+    },
     {
       provide: MALWARE_SCANNER,
       useFactory: () => new MalwareScannerAdapter({ clamavHost: env.CLAMAV_HOST, clamavPort: env.CLAMAV_PORT }),
@@ -153,6 +169,9 @@ const env = parseBlEnv(process.env);
     ExportWorkerAdapter,
     AuditLogService,
     Stage3WorkersAdapter,
+    Stage4WorkersAdapter,
+    ComplianceSupportService,
+    NotificationsAndIntegrationsService,
     AuthService,
     WorkspaceService,
     { provide: APP_GUARD, useClass: InternalServiceTokenGuard },

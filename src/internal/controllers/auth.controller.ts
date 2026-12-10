@@ -101,8 +101,9 @@ export class AuthInternalController {
   logout(
     @Body() raw: { refresh_token?: string } | undefined,
     @Headers('x-auth-session-id') sessionId?: string,
+    @Headers('x-auth-user-id') userId?: string,
   ) {
-    return this.authService.logout(sessionId, raw?.refresh_token);
+    return this.authService.logout(sessionId, raw?.refresh_token, userId);
   }
 
   @Post('auth/guest')

@@ -34,12 +34,13 @@ import { and, desc, eq, isNull } from 'drizzle-orm';
 import type { BlEnv } from '../../config/env.schema';
 import { evaluateRbacPermission } from '../../domain/auth/rbac.policy';
 import { sanitizeRedirectTarget } from '../../domain/auth/redirect.policy';
+import { evaluateAgeGate } from '../../domain/compliance/age-gate.policy';
 import {
   ARGON2ID_PARAMS,
   computeLockoutState,
   validatePasswordStrength,
 } from '../../domain/auth/password.policy';
-import { EMAIL_PROVIDER, OBJECT_STORE, SYSTEM_REPOSITORY } from '../../ports';
+import { ATTESTATION_PROVIDER, EMAIL_PROVIDER, OBJECT_STORE, SYSTEM_REPOSITORY, type AttestationProvider } from '../../ports';
 import { decryptColumn, encryptColumn } from '../crypto/column-crypto';
 import { JwksService } from '../crypto/jwks.service';
 import { PasskeyAdapter } from '../crypto/passkey.adapter';
@@ -69,6 +70,7 @@ export class AuthService {
     @Inject(MockOidcAdapter) private readonly oidcAdapter: MockOidcAdapter,
     @Inject(ExportWorkerAdapter) private readonly exportWorker: ExportWorkerAdapter,
     @Inject(OBJECT_STORE) private readonly objectStore: MinioObjectStoreAdapter,
+    @Inject(ATTESTATION_PROVIDER) private readonly attestation: AttestationProvider,
     @Inject(BL_ENV_CONFIG) private readonly env: BlEnv,
   ) {
     this.exportWorker.attachPersistence(
@@ -236,9 +238,36 @@ export class AuthService {
   }
 
   async register(
-    body: { email: string; password: string; display_name: string; redirect_to?: string; device_name?: string },
+    body: {
+      email: string;
+      password: string;
+      display_name: string;
+      redirect_to?: string;
+      device_name?: string;
+      birth_year?: number;
+      region?: string;
+      attestation_token?: string;
+    },
     ctx: { userAgent: string; ipAddress: string },
   ): Promise<AuthTokenResponse> {
+    if (body.attestation_token !== undefined) {
+      const ok = await this.attestation.verifyToken(body.attestation_token, ctx.ipAddress);
+      if (!ok) {
+        throw new ForbiddenException('Client attestation challenge failed.');
+      }
+    }
+    if (body.birth_year !== undefined) {
+      const gate = evaluateAgeGate({
+        birthYear: body.birth_year,
+        region: body.region,
+        minAgeCoppa: this.env.MIN_AGE_COPPA,
+        minAgeGdprK: this.env.MIN_AGE_GDPR_K,
+      });
+      if (!gate.allowed) {
+        throw new ForbiddenException(gate.reason || 'Minimum age requirement not met.');
+      }
+    }
+
     const strength = validatePasswordStrength(body.password);
     if (!strength.valid) {
       throw new HttpException(strength.reason ?? 'Weak password', HttpStatus.UNPROCESSABLE_ENTITY);
@@ -460,19 +489,30 @@ export class AuthService {
     });
   }
 
-  async logout(sessionId?: string, refreshToken?: string): Promise<{ logged_out: true }> {
+  async logout(sessionId?: string, refreshToken?: string, userId?: string): Promise<{ logged_out: true }> {
     const now = new Date();
+    let resolvedUserId = userId;
     if (sessionId) {
-      await this.db
+      const updated = await this.db
         .update(schema.sessions)
         .set({ revokedAt: now, revocationReason: 'user_logout' })
-        .where(and(eq(schema.sessions.id, sessionId), isNull(schema.sessions.revokedAt)));
+        .where(and(eq(schema.sessions.id, sessionId), isNull(schema.sessions.revokedAt)))
+        .returning({ userId: schema.sessions.userId });
+      resolvedUserId ??= updated[0]?.userId;
     }
     if (refreshToken) {
-      await this.db
+      const updated = await this.db
         .update(schema.sessions)
         .set({ revokedAt: now, revocationReason: 'user_logout' })
-        .where(and(eq(schema.sessions.refreshTokenHash, sha256Buf(refreshToken)), isNull(schema.sessions.revokedAt)));
+        .where(and(eq(schema.sessions.refreshTokenHash, sha256Buf(refreshToken)), isNull(schema.sessions.revokedAt)))
+        .returning({ userId: schema.sessions.userId });
+      resolvedUserId ??= updated[0]?.userId;
+    }
+    if (resolvedUserId) {
+      await this.db
+        .update(schema.pushTokens)
+        .set({ revokedAt: now })
+        .where(and(eq(schema.pushTokens.userId, resolvedUserId), isNull(schema.pushTokens.revokedAt)));
     }
     return { logged_out: true };
   }
@@ -1190,6 +1230,7 @@ export class AuthService {
 
   async deleteAccountSelfService(userId: string): Promise<{ deleted: true }> {
     await this.revokeAllSessions(userId);
+    await this.db.delete(schema.pushTokens).where(eq(schema.pushTokens.userId, userId));
     await this.db.delete(schema.authIdentities).where(eq(schema.authIdentities.userId, userId));
     await this.db.delete(schema.mfaCredentials).where(eq(schema.mfaCredentials.userId, userId));
     await this.db.delete(schema.webauthnCredentials).where(eq(schema.webauthnCredentials.userId, userId));
