@@ -27,6 +27,8 @@ function mapStatusToErrorCode(status: number): ErrorCode {
     case 422:
     case 400:
       return 'VALIDATION_ERROR';
+    case 426:
+      return 'UPGRADE_REQUIRED';
     case 429:
       return 'RATE_LIMITED';
     case 503:

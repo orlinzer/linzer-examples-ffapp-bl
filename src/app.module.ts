@@ -1,5 +1,5 @@
 import { Module } from '@nestjs/common';
-import { APP_FILTER, APP_GUARD } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { LoggerModule } from 'nestjs-pino';
 import { AuthService, BL_ENV_CONFIG } from './adapters/auth/auth.service';
 import { AUDIT_CONFIG, AuditLogService } from './adapters/audit/audit-log.service';
@@ -12,7 +12,9 @@ import { PasskeyAdapter } from './adapters/crypto/passkey.adapter';
 import { PostgresSystemRepository } from './adapters/db/client';
 import { MailpitSmtpAdapter } from './adapters/email/mailpit-smtp.adapter';
 import { NotificationsAndIntegrationsService } from './adapters/notifications/notifications.service';
+import { BlMetricsInterceptor, BlMetricsService } from './adapters/observability/metrics.service';
 import { MockOidcAdapter } from './adapters/oidc/mock-oidc.adapter';
+import { OpsObservabilityService } from './adapters/ops/ops-observability.service';
 import {
   DeterministicCiLlmMock,
   HashCiEmbedMock,
@@ -34,6 +36,7 @@ import { AccountInternalController } from './internal/controllers/account.contro
 import { AdminInternalController } from './internal/controllers/admin.controller';
 import { AuthInternalController } from './internal/controllers/auth.controller';
 import { BillingInternalController } from './internal/controllers/billing.controller';
+import { OpsInternalController } from './internal/controllers/ops.controller';
 import { Stage4InternalController } from './internal/controllers/stage4.controller';
 import { BL_APP_META, InternalSystemController } from './internal/controllers/system.controller';
 import { WorkspaceInternalController } from './internal/controllers/workspace.controller';
@@ -84,6 +87,7 @@ const env = parseBlEnv(process.env);
     AdminInternalController,
     Stage4InternalController,
     BillingInternalController,
+    OpsInternalController,
   ],
   providers: [
     {
@@ -185,9 +189,12 @@ const env = parseBlEnv(process.env);
     ComplianceSupportService,
     NotificationsAndIntegrationsService,
     BillingService,
+    BlMetricsService,
+    OpsObservabilityService,
     AuthService,
     WorkspaceService,
     { provide: APP_GUARD, useClass: InternalServiceTokenGuard },
+    { provide: APP_INTERCEPTOR, useClass: BlMetricsInterceptor },
     { provide: APP_FILTER, useClass: BlProblemDetailsFilter },
   ],
 })

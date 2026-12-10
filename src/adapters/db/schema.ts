@@ -605,3 +605,32 @@ export const adSsvRewards = pgTable('ad_ssv_rewards', {
   rewardAmount: integer('reward_amount').notNull().default(1),
   verifiedAt: timestamp('verified_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+export const analyticsEvents = pgTable('analytics_events', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').references(() => workspaces.id, { onDelete: 'set null' }),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  eventName: text('event_name').notNull(),
+  funnelStep: text('funnel_step'),
+  dwellMs: integer('dwell_ms').notNull().default(0),
+  properties: jsonb('properties').$type<Record<string, unknown>>().notNull().default({}),
+  traceId: text('trace_id').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const sessionReplays = pgTable('session_replays', {
+  id: uuid('id').primaryKey(),
+  tenantId: uuid('tenant_id').references(() => workspaces.id, { onDelete: 'set null' }),
+  userId: uuid('user_id').references(() => users.id, { onDelete: 'set null' }),
+  route: text('route').notNull(),
+  durationMs: integer('duration_ms').notNull().default(0),
+  eventsMasked: jsonb('events_masked').$type<Array<Record<string, unknown>>>().notNull().default([]),
+  piiScrubbed: boolean('pii_scrubbed').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const systemConfigOverrides = pgTable('system_config_overrides', {
+  key: text('key').primaryKey(),
+  value: jsonb('value').$type<Record<string, unknown>>().notNull().default({}),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});

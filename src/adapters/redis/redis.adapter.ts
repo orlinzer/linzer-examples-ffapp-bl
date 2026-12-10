@@ -42,6 +42,40 @@ export class RedisCachePubSubAdapter implements CachePubSubPort, OnModuleDestroy
     await this.redis.publish(`pubsub:tenant:${event.tenant_id}`, JSON.stringify(event));
   }
 
+  async getJson<T>(key: string): Promise<T | null> {
+    try {
+      if (this.redis.status === 'wait') {
+        await this.redis.connect();
+      }
+      const raw = await this.redis.get(key);
+      return raw ? (JSON.parse(raw) as T) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  async setJson(key: string, value: unknown, ttlSec: number): Promise<void> {
+    try {
+      if (this.redis.status === 'wait') {
+        await this.redis.connect();
+      }
+      await this.redis.set(key, JSON.stringify(value), 'EX', Math.max(1, ttlSec));
+    } catch {
+      // Cache write failure degrades gracefully
+    }
+  }
+
+  async delKey(key: string): Promise<void> {
+    try {
+      if (this.redis.status === 'wait') {
+        await this.redis.connect();
+      }
+      await this.redis.del(key);
+    } catch {
+      // Cache delete failure degrades gracefully
+    }
+  }
+
   async onModuleDestroy(): Promise<void> {
     await this.redis.quit().catch(() => {
       this.redis.disconnect();

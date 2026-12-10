@@ -1,4 +1,4 @@
-import { Controller, Get, Inject, Res } from '@nestjs/common';
+import { Controller, Get, Inject, Optional, Query, Res } from '@nestjs/common';
 import type {
   HealthResponse,
   PublicConfigResponse,
@@ -6,6 +6,7 @@ import type {
   SystemMetaResponse,
 } from '@ffapp/contracts';
 import type { FastifyReply } from 'fastify';
+import { OpsObservabilityService } from '../../adapters/ops/ops-observability.service';
 import { buildPublicConfig } from '../../domain/config/public-config.policy';
 import { evaluateOverallReadiness } from '../../domain/system/readiness.policy';
 import {
@@ -26,6 +27,7 @@ export class InternalSystemController {
     @Inject(CACHE_PUBSUB) private readonly cachePubSub: CachePubSubPort,
     @Inject(OBJECT_STORE) private readonly objectStore: ObjectStore,
     @Inject(BL_APP_META) private readonly appMeta: { version: string; nodeEnv: string },
+    @Optional() @Inject(OpsObservabilityService) private readonly ops?: OpsObservabilityService,
   ) {}
 
   @Get('healthz')
@@ -77,7 +79,7 @@ export class InternalSystemController {
       product: 'Linzer Hub',
       service: 'linzer-examples-ffapp-bl',
       version: this.appMeta.version,
-      stage: 'stage-5',
+      stage: 'stage-6',
       environment: this.appMeta.nodeEnv,
       architecture: {
         gateway: 'linzer-examples-ffapp-gw',
@@ -92,8 +94,11 @@ export class InternalSystemController {
   }
 
   @Get('config')
-  async config(): Promise<PublicConfigResponse> {
+  async config(@Query('subject_id') subjectId?: string): Promise<PublicConfigResponse> {
     try {
+      if (this.ops) {
+        return await this.ops.getCachedPublicConfig(subjectId);
+      }
       const snap = await this.systemRepo.getSystemSnapshot();
       return buildPublicConfig(snap.flags, snap.legalDocs);
     } catch {

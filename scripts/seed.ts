@@ -189,6 +189,8 @@ async function main() {
         { key: 'maintenance_mode', enabled: false, rolloutPct: 100 },
         { key: 'billing_enabled', enabled: true, rolloutPct: 100 },
         { key: 'ads_reference_enabled', enabled: true, rolloutPct: 100 },
+        { key: 'observability_enabled', enabled: true, rolloutPct: 100 },
+        { key: 'session_replay_enabled', enabled: true, rolloutPct: 100 },
         { key: 'ai_rag_enabled', enabled: false, rolloutPct: 0 },
         { key: 'rtc_calls_enabled', enabled: false, rolloutPct: 0 },
       ])
@@ -197,7 +199,17 @@ async function main() {
     await db
       .update(schema.featureFlags)
       .set({ enabled: true, rolloutPct: 100, updatedAt: new Date() })
-      .where(sql`${schema.featureFlags.key} in ('billing_enabled', 'ads_reference_enabled')`);
+      .where(
+        sql`${schema.featureFlags.key} in ('billing_enabled', 'ads_reference_enabled', 'observability_enabled', 'session_replay_enabled')`,
+      );
+
+    await db
+      .insert(schema.systemConfigOverrides)
+      .values({
+        key: 'min_client_versions',
+        value: { web: '0.1.0', desktop: '0.1.0', ios: '0.1.0', android: '0.1.0' },
+      })
+      .onConflictDoNothing({ target: schema.systemConfigOverrides.key });
 
     await db
       .insert(schema.promoCodes)

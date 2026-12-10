@@ -18,7 +18,7 @@ export class InternalServiceTokenGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
     const req = context.switchToHttp().getRequest<{ url?: string; headers: Record<string, string | string[] | undefined> }>();
     const urlPath = (req.url ?? '').split('?')[0];
-    if (urlPath === '/internal/v1/healthz') {
+    if (urlPath === '/internal/v1/healthz' || urlPath === '/metrics') {
       return true;
     }
 
